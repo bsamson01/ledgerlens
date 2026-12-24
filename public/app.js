@@ -1,36 +1,41 @@
 import {templates,parseDocument,assess,exportCsv,exportJson} from "./parser.js";
 const $=id=>document.getElementById(id);
-const samples=[["invoice","Supplier invoice","INV-2026-041"],["statement","Bank statement","DEMO-0137"],["exception","Invoice · exception","INV-2026-092"]];
-let doc,selected,confirmed=false;
 const el=(name,cls,txt)=>{const x=document.createElement(name);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
-function load(text,name,key){
- try{doc=parseDocument(text);selected=key;confirmed=false;$("filename").textContent=name;$("error").hidden=true;render();}catch(err){$("error").hidden=false;$("error").textContent=err.message;}
-}
-function sampleButtons(){ $("samples").replaceChildren(...samples.map(([key,name,code],i)=>{
- const b=el("button","sample"+(selected===key?" selected":""));const icon=el("span","sample-icon",key==="statement"?"▤":"▧");const label=el("div");label.append(el("strong","",name),el("small","",code));
- b.append(icon,label);if(i===2)b.append(el("span","attention","•"));b.onclick=()=>load(templates[key],name,key);return b;
+const documents=Object.entries(templates).map(([key,text])=>({key,name:key==="statement"?"Bank statement":key==="exception"?"Invoice · exception":"Supplier invoice",doc:parseDocument(text),confirmed:false}));
+let active,doc,selected,confirmed=false,mode="page",highlighted=null;
+function view(name){document.querySelector(".workspace").dataset.view=name;document.querySelectorAll(".mobile-tabs button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));}
+document.querySelectorAll(".mobile-tabs button").forEach(b=>b.onclick=()=>view(b.dataset.view));
+function open(entry){active=entry;doc=entry.doc;selected=entry.key;confirmed=entry.confirmed;highlighted=null;mode="page";$("filename").textContent=entry.name;$("error").hidden=true;render();view("source");}
+function load(text,name){try{const entry={key:crypto.randomUUID(),name,doc:parseDocument(text),confirmed:false};documents.push(entry);open(entry);}catch(err){$("error").hidden=false;$("error").textContent=err.message;}}
+const money=v=>v===null?"—":(v/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function sampleButtons(){const query=$("search").value.toLowerCase();$("doc-count").textContent=documents.length;$("samples").replaceChildren(...documents.filter(({doc:d,name})=>[name,...Object.values(d.fields).map(v=>v.value)].join(" ").toLowerCase().includes(query)).map(entry=>{
+ const d=entry.doc,a=assess(d),statement=d.type==="STATEMENT";const f=k=>d.fields[k]?.value||"";
+ const b=el("button","sample"+(selected===entry.key?" selected":""));b.setAttribute("aria-current",selected===entry.key?"true":"false");
+ const label=el("div");label.append(el("strong","",f(statement?"Institution":"Supplier")||entry.name),el("small","",f(statement?"Account":"Invoice Number")||entry.name));
+ const meta=el("div","queue-meta");meta.append(el("span","",f("Currency")+" "+money(a.declared)),el("span","queue-state "+(a.ready?"good":"bad"),entry.confirmed?"✓ Confirmed":a.ready?"● Ready":"● Exception"));label.append(meta);
+ b.append(el("span","sample-icon",statement?"▤":"▧"),label);b.onclick=()=>open(entry);return b;
  }));}
-function source(){ $("source").replaceChildren(...doc.source.split(/\r?\n/).map((line,i)=>{const e=el("div","source-line");e.id="line-"+(i+1);e.append(el("span","line-no",i+1),el("span","line-code",line||" "));return e;})); }
-function highlight(line){document.querySelectorAll(".source-line.highlight").forEach(x=>x.classList.remove("highlight"));let lineEl=$("line-"+line);if(lineEl){lineEl.classList.add("highlight");lineEl.scrollIntoView({behavior:"smooth",block:"nearest"});}}
-function inputField(v,k){const row=el("div","field");const label=el("label","field-label",k);const box=el("div","field-value");const input=el("input");input.value=v.value;input.setAttribute("aria-label",k);input.onfocus=()=>highlight(v.line);input.oninput=()=>{v.value=input.value;v.corrected=true;badge.textContent="EDITED";badge.className="evidence corrected";confirmed=false;metrics();};
- const badge=el("button","evidence",v.corrected?"EDITED":v.line?"L"+v.line:"MISSING");badge.onclick=()=>highlight(v.line);
- if(v.corrected)badge.classList.add("corrected");box.append(input,badge);label.htmlFor=input.id="field-"+k.replaceAll(" ","-");row.append(label,box);return row;}
-const money=(v)=>v===null?"—":(v/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-function metrics(){
- const a=assess(doc);$("coverage").textContent=a.coverage+"%";$("delta").textContent=money(a.difference);$("delta").className=a.difference?"bad":"";
- $("status").textContent=confirmed?"Confirmed":a.ready?"Ready":"Needs review";$("status").className="status "+(a.ready?"good":"bad");
- $("flag-count").textContent=a.flags.filter(v=>v.level!=="success").length+" exceptions detected";
- $("flags").replaceChildren(...a.flags.map(v=>{const row=el("div","flag "+v.level);row.append(el("span","flag-icon",v.level==="success"?"✓":v.level==="error"?"!":"·"),el("span","",v.message));return row;}));
- $("approve").disabled=!a.ready||confirmed;$("approve").textContent=confirmed?"✓ Review confirmed":"Confirm review";$("review-note").textContent=confirmed?"Record confirmed. Exports include current corrected values.":a.ready?"Checks passed. Confirm the review before handover.":"Resolve validation errors before confirming.";
-}
-function render(){sampleButtons();source();$("fields").replaceChildren(...Object.entries(doc.fields).map(([k,v])=>inputField(v,k)));
- $("row-title").textContent=doc.type==="INVOICE"?"Line items":"Transactions";$("row-count").textContent=doc.rows.length+" records";
- const head=el("tr");head.append(...doc.headers.map(h=>el("th","",h)));$("thead").replaceChildren(head);
- $("tbody").replaceChildren(...doc.rows.map(row=>{const tr=el("tr");row.values.forEach((v,j)=>{const td=el("td");const input=el("input");input.value=v;input.setAttribute("aria-label",doc.headers[j]+" line "+row.line);input.onfocus=()=>highlight(row.line);input.oninput=()=>{row.values[j]=input.value;row.corrected=true;confirmed=false;metrics()};td.append(input);tr.append(td)});return tr}));metrics();}
-function download(text,ext,mime){const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download="ledgerlens-record."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$("upload-nav").onclick=()=>$("upload").click();$("review-nav").onclick=()=>document.querySelector(".workspace").scrollIntoView({behavior:"smooth"});
-$("upload").onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>100000){$("error").hidden=false;$("error").textContent="File must be under 100 KB.";return;}load(await file.text(),file.name,null);e.target.value=""};
-$("approve").onclick=()=>{if(assess(doc).ready){confirmed=true;metrics()}};
-$("json").onclick=()=>download(exportJson({...doc,reviewConfirmed:confirmed}),"json","application/json");
-$("csv").onclick=()=>download(exportCsv(doc),"csv","text/csv");
-load(templates.invoice,"Supplier invoice","invoice");
+function evidence(node,line){if(line){node.id="line-"+line;node.classList.add("source-line");}return node;}
+function source(){const original=parseDocument(doc.source);const f=k=>original.fields[k];const val=k=>f(k)?.value||"—";$("page-mode").setAttribute("aria-pressed",mode==="page");$("raw-mode").setAttribute("aria-pressed",mode==="raw");
+ const paper=el("div","paper"+(mode==="raw"?" raw-paper":""));$("source").replaceChildren(paper);
+ if(mode==="raw"){doc.source.split(/\r?\n/).forEach((line,i)=>{const row=evidence(el("div"),i+1);row.append(el("span","line-no",i+1),el("span","line-code",line||" "));paper.append(row);});}
+ else{const statement=original.type==="STATEMENT",supplier=statement?"Institution":"Supplier",id=statement?"Account":"Invoice Number";
+ const mast=el("div","paper-top"),brand=evidence(el("div","paper-brand",val(supplier)),f(supplier)?.line);brand.append(el("small","",statement?"Account activity":"Supplier invoice"));const title=el("div","paper-type",statement?"STATEMENT":"INVOICE");const code=evidence(el("small","",val(id)),f(id)?.line);title.append(code);mast.append(brand,title);paper.append(mast);
+ const details=el("div","paper-details");(statement?["Period Start","Period End","Currency","Opening Balance"]:["Issue Date","Currency"]).forEach(k=>{const node=evidence(el("div","paper-field"),f(k)?.line);node.append(el("small","",k),el("strong","",val(k)));details.append(node);});paper.append(details);
+ const table=el("table",statement?"statement":"");const head=el("thead"),hr=el("tr");hr.append(...original.headers.map(k=>el("th","",k)));head.append(hr);const body=el("tbody");original.rows.forEach(row=>{const tr=evidence(el("tr"),row.line);tr.append(...row.values.map(v=>el("td","",v)));body.append(tr);});table.append(head,body);paper.append(table);
+ const totals=el("div","paper-summary");(statement?["Closing Balance"]:["Subtotal","Tax","Total"]).forEach(k=>{const row=evidence(el("div","paper-total"),f(k)?.line);row.append(el("span","",k),el("strong","",val(k)));totals.append(row);});paper.append(totals,el("div","paper-end"),el("div","paper-note","Rendered from original text · Not an original PDF or scan"));}
+ if(highlighted){const item=$("line-"+highlighted);if(item)item.classList.add("highlight");}}
+function highlight(line,show=false){if(!line)return;highlighted=line;document.querySelectorAll(".source-line.highlight").forEach(x=>x.classList.remove("highlight"));let target=$("line-"+line);if(!target){mode="raw";source();target=$("line-"+line);}if(target){target.classList.add("highlight");if(show&&window.innerWidth<=930)view("source");target.scrollIntoView({behavior:"smooth",block:"nearest"});}}
+$("page-mode").onclick=()=>{mode="page";source();};$("raw-mode").onclick=()=>{mode="raw";source();};$("search").oninput=sampleButtons;
+function inputField(v,k){const row=el("div","field"),label=el("label","field-label",k),box=el("div","field-value"),input=el("input");input.value=v.value;input.setAttribute("aria-label",k);input.onfocus=()=>highlight(v.line);input.oninput=()=>{v.value=input.value;v.corrected=true;badge.textContent="EDITED";badge.className="evidence corrected";confirmed=false;metrics();};
+ const badge=el("button","evidence",v.corrected?"EDITED":v.line?"L"+v.line:"MISSING");badge.title=v.line?"Show original source line "+v.line:"No source line";badge.onclick=()=>highlight(v.line,true);if(v.corrected)badge.classList.add("corrected");box.append(input,badge);label.htmlFor=input.id="field-"+k.replaceAll(" ","-");row.append(label,box);return row;}
+function metrics(){const a=assess(doc),count=a.flags.filter(v=>v.level!=="success").length;active.confirmed=confirmed;$("coverage").textContent=a.coverage+"%";$("delta").textContent=money(a.difference);$("delta").className=a.difference?"bad":"";
+ $("status").textContent=confirmed?"Confirmed":a.ready?"Ready":"Needs review";$("status").className="status "+(a.ready?"good":"bad");$("flag-count").textContent=count?count+" exception"+(count===1?"":"s")+" detected":"All checks passed";$("summary-copy").textContent=a.ready?"Record matches source arithmetic":"Resolve findings before approval";document.querySelector(".review-summary").classList.toggle("bad",!a.ready);document.querySelector(".check-symbol").textContent=a.ready?"✓":"!";
+ $("flags").replaceChildren(...a.flags.filter(v=>v.level!=="success").map(v=>{const row=el("div","flag "+v.level);row.append(el("span","flag-icon",v.level==="error"?"!":"·"),el("span","",v.message));return row;}));
+ $("approve").disabled=!a.ready||confirmed;$("approve").textContent=confirmed?"✓ Review confirmed":"Confirm review";$("review-note").textContent=confirmed?"Record confirmed. Exports include current corrected values.":a.ready?"Checks passed. Confirm the review before handover.":"Resolve validation errors before confirming.";sampleButtons();}
+function render(){source();$("fields").replaceChildren(...Object.entries(doc.fields).map(([k,v])=>inputField(v,k)));$("row-title").textContent=doc.type==="INVOICE"?"Line items":"Transactions";$("row-count").textContent=doc.rows.length+" records";const head=el("tr");head.append(...doc.headers.map(h=>el("th","",h)));$("thead").replaceChildren(head);
+ $("tbody").replaceChildren(...doc.rows.map(row=>{const tr=el("tr");row.values.forEach((v,j)=>{const td=el("td"),input=el("input");input.value=v;input.setAttribute("aria-label",doc.headers[j]+" line "+row.line);input.onfocus=()=>highlight(row.line);input.oninput=()=>{row.values[j]=input.value;row.corrected=true;confirmed=false;metrics()};td.append(input);tr.append(td);});return tr;}));metrics();}
+function download(text,ext,mime){const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download="ledgerlens-record."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+$("upload").onchange=async e=>{const file=e.target.files[0];if(!file)return;if(file.size>100000){$("error").hidden=false;$("error").textContent="File must be under 100 KB.";return;}load(await file.text(),file.name);e.target.value="";};
+$("approve").onclick=()=>{if(assess(doc).ready){confirmed=true;metrics();}};
+$("json").onclick=()=>download(exportJson({...doc,reviewConfirmed:confirmed}),"json","application/json");$("csv").onclick=()=>download(exportCsv(doc),"csv","text/csv");open(documents[0]);

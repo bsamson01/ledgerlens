@@ -12,11 +12,11 @@ npm run build
 Open http://127.0.0.1:4179. The optional PORT environment variable selects a different local port.
 
 ## Demo
-1. Select Supplier invoice or Bank statement to inspect successful extraction.
-2. Select Invoice · exception to find the $10 arithmetic mismatch. Correct Total to 488.75, and confirm the review.
-3. Click any field or transaction cell to highlight its source line. Edit extracted values; validation recalculates immediately. Source remains unchanged.
+1. Select Atlas Paper Co. or Juniper Demo Credit Union to inspect successful extraction.
+2. Select Beacon Fixtures Ltd. to find the $10 arithmetic mismatch. Correct Total to 488.75, and confirm the review.
+3. Use Page view for a document-like rendering or Raw text for unchanged source. Click an extracted field or transaction cell to highlight its source line; on mobile, use the evidence line badge to switch directly to the source. Edit extracted values; validation recalculates immediately. Source remains unchanged.
 4. Export structured JSON including evidence, corrections, checks and confirmation; CSV exports corrected table rows with spreadsheet formula escaping.
-5. Import any supplied sample in fixtures/ or a compatible formatted text file. No files leave the browser.
+5. Search the review inbox or import any supplied sample in fixtures/ or a compatible formatted text file. No files leave the browser.
 
 ## Architecture
 - Node HTTP server serves four static assets on loopback only with a restrictive Content Security Policy; no data API.
@@ -30,13 +30,15 @@ This is a synthetic-data portfolio demo, not production accounting software or a
 ## Screenshots & browser smoke
 ![Desktop review workspace](docs/desktop.png)
 
-[Mobile preview](docs/mobile.png)
+![Exception investigation and original source evidence](docs/exception.png)
+
+[Mobile source](docs/mobile.png) · [Mobile review](docs/mobile-review.png)
 
 With the server running and Chrome/Chromium installed:
 ```sh
 CHROME_BIN="/path/to/chrome" node scripts/browser-smoke.js
 ```
-The browser test checks source-line evidence, correction and approval, sample switching, import, export, and mobile horizontal overflow. The test uses a temporary isolated browser profile and writes synthetic screenshots to docs/.
+The browser test checks source-line evidence, correction and approval, sample switching, import, export, page/raw rendering, mobile tab selection and horizontal overflow. The test uses a temporary isolated browser profile and writes synthetic screenshots to docs/.
 
 ## Development note
 
