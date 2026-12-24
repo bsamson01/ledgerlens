@@ -1,0 +1,12 @@
+INVOICE
+Invoice Number: INV-2026-092
+Supplier: Beacon Fixtures Ltd.
+Issue Date: 2026-12-20
+Currency: USD
+Subtotal: 425.00
+Tax: 63.75
+Total: 498.75
+
+Description,Quantity,Unit Price,Amount
+Desk lamp,5,45.00,225.00
+Cable organizers,10,20.00,200.00

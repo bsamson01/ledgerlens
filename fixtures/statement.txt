@@ -1,0 +1,14 @@
+STATEMENT
+Account: DEMO-0137
+Institution: Juniper Demo Credit Union
+Period Start: 2026-12-01
+Period End: 2026-12-31
+Currency: USD
+Opening Balance: 2400.00
+Closing Balance: 3117.50
+
+Date,Description,Debit,Credit,Balance
+2026-12-03,Client payment,0.00,1200.00,3600.00
+2026-12-06,Office supplies,195.50,0.00,3404.50
+2026-12-12,Hosting,87.00,0.00,3317.50
+2026-12-21,Equipment delivery,200.00,0.00,3117.50

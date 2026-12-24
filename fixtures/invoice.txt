@@ -1,0 +1,14 @@
+INVOICE
+Invoice Number: INV-2026-041
+Supplier: Atlas Paper Co.
+Issue Date: 2026-12-18
+Currency: USD
+Subtotal: 745.00
+Tax: 111.75
+Total: 856.75
+
+Description,Quantity,Unit Price,Amount
+A4 archive boxes,12,18.50,222.00
+Document scanner stand,3,85.00,255.00
+Label rolls,8,12.00,96.00
+Storage trays,4,43.00,172.00
