@@ -27,6 +27,17 @@ try{
  assert.equal(await run("document.getElementById('status').textContent"),"Ready");
  assert.equal(await run("document.querySelector('.source-line.highlight').id"),"line-8");
  await run("document.getElementById('approve').click()");assert.equal(await run("document.getElementById('status').textContent"),"Confirmed");
+ assert.equal(await run("document.getElementById('change-count').textContent"),"1 corrected");
+ await run("document.querySelector('#changes summary').click()");
+ assert.equal(await run("document.querySelector('.change-values del').textContent"),"498.75");
+ assert.equal(await run("document.querySelector('.change-values strong').textContent"),"488.75");
+ const reviewed=await call("Page.captureScreenshot",{format:"png"});await writeFile("docs/review-changes.png",Buffer.from(reviewed.data,"base64"));
+ await run("document.querySelector('[data-filter=confirmed]').click()");
+ assert.equal(await run("document.querySelectorAll('.sample').length"),1);
+ await run("window.savedBlob=null; URL.createObjectURL=(blob)=>{window.savedBlob=blob;return 'blob:fake'}; HTMLAnchorElement.prototype.click=function(){};document.getElementById('json').click()");
+ const audit=JSON.parse((await call("Runtime.evaluate",{expression:"window.savedBlob.text()",awaitPromise:true,returnByValue:true})).result.value);
+ assert.equal(audit.reviewConfirmed,true);assert.ok(audit.reviewConfirmedAt);assert.equal(audit.changes[0].before,"498.75");assert.equal(audit.changes[0].after,"488.75");
+ await run("document.querySelector('[data-filter=all]').click()");
  await run("document.querySelectorAll('.sample')[1].click()");assert.equal(await run("document.getElementById('status').textContent"),"Ready");assert.equal(await run("document.getElementById('row-title').textContent"),"Transactions");
  // Verify editable values and generated export via interception of Blob URL.
  await run("window.savedBlob=null; URL.createObjectURL=(blob)=>{window.savedBlob=blob;return 'blob:fake'}; HTMLAnchorElement.prototype.click=function(){};document.getElementById('json').click()");
@@ -47,5 +58,5 @@ try{
  await run("document.querySelector('[data-view=review]').click()");
  assert.equal(await run("document.querySelector('.workspace').dataset.view"),"review");
  const mobileReview=await call("Page.captureScreenshot",{format:"png"});await writeFile("docs/mobile-review.png",Buffer.from(mobileReview.data,"base64"));
- console.log("Browser smoke PASS: source evidence, exception correction, review, sample switch, export, file import, mobile layout.");
+ console.log("Browser smoke PASS: source evidence, exception correction, review, sample switch, export, file import, mobile layout, review change set, approval timestamp and inbox filtering.");
 }finally{ws?.close();child.kill();await new Promise(r=>child.on("exit",r));await rm(profile,{recursive:true,force:true})}

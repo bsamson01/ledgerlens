@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseDocument,assess,csvRow,cents,exportCsv,exportJson,templates} from "../public/parser.js";
+import {parseDocument,assess,csvRow,cents,exportCsv,exportJson,reviewChanges,templates} from "../public/parser.js";
 test("invoice extraction and reconciliation",()=>{const d=parseDocument(templates.invoice);assert.equal(d.rows.length,4);assert.equal(d.fields["Invoice Number"].value,"INV-2026-041");assert.equal(d.fields["Invoice Number"].line,2);assert.equal(assess(d).computed,85675);assert.equal(assess(d).ready,true);assert.equal(assess(d).coverage,100)});
 test("statement running balance",()=>{const d=parseDocument(templates.statement);assert.equal(assess(d).computed,311750);assert.equal(assess(d).difference,0);assert.equal(assess(d).ready,true)});
 test("detect and correct inconsistent totals",()=>{const d=parseDocument(templates.exception);assert.equal(assess(d).ready,false);assert.equal(assess(d).difference,1000);d.fields.Total.value="488.75";d.fields.Total.corrected=true;assert.equal(assess(d).ready,true);assert.equal(JSON.parse(exportJson(d)).fields.Total.corrected,true)});
@@ -8,3 +8,5 @@ test("malformed values and duplicate fields",()=>{const d=parseDocument(template
 test("quoted CSV and injection-safe export",()=>{assert.deepEqual(csvRow('"A, B","say ""Hi""",123'),["A, B",'say "Hi"', "123"]);assert.throws(()=>csvRow('"bad'),/Unclosed/);const d=parseDocument(templates.invoice);d.rows[0].values[0]="=SUM(1,2)";assert.ok(exportCsv(d).includes("'=SUM"));});
 test("invalid inputs rejected",()=>{assert.throws(()=>parseDocument("plain text"));assert.throws(()=>parseDocument("INVOICE\nwrong,header"));assert.throws(()=>parseDocument("x".repeat(100001)));});
 test("missing fields and row flagged",()=>{const d=parseDocument("INVOICE\nSupplier: Demo\nDescription,Quantity,Unit Price,Amount\nBroken,item");assert.equal(assess(d).ready,false);assert.ok(assess(d).coverage<100)});
+
+test("review change set preserves original evidence and removes reversals",()=>{const d=parseDocument(templates.exception);assert.deepEqual(reviewChanges(d),[]);d.fields.Total.value="488.75";d.rows[0].values[0]="Desk light";assert.deepEqual(reviewChanges(d),[{field:"Total",line:8,before:"498.75",after:"488.75"},{field:"Description",line:11,before:"Desk lamp",after:"Desk light"}]);d.fields.Total.value="498.75";d.rows[0].values[0]="Desk lamp";assert.deepEqual(reviewChanges(d),[]);assert.equal(d.source,templates.exception)});

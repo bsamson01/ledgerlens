@@ -116,3 +116,19 @@ export function assess(doc){
 const csvSafe=v=>'"'+String(v).replace(/^[\t\r\n ]*[=+@-]/,"'$&").replaceAll('"','""')+'"';
 export function exportCsv(doc){return [doc.headers.map(csvSafe).join(","),...doc.rows.map(r=>r.values.map(csvSafe).join(","))].join("\r\n");}
 export function exportJson(doc){return JSON.stringify({...doc,assessment:assess(doc)},null,2);}
+
+
+// Net corrections, not keystroke history: source is immutable and all comparisons
+// use the same parser as the initial extraction. A reversal removes the correction.
+export function reviewChanges(doc){
+ const original=parseDocument(doc.source),changes=[],originalRows=new Map(original.rows.map(row=>[row.line,row]));
+ for(const [field,value] of Object.entries(doc.fields)){
+  const before=original.fields[field]?.value??"";
+  if(before!==value.value)changes.push({field,line:value.line,before,after:value.value});
+ }
+ for(const row of doc.rows){
+  const old=originalRows.get(row.line);
+  row.values.forEach((after,index)=>{const before=old?.values[index]??"";if(before!==after)changes.push({field:doc.headers[index],line:row.line,before,after});});
+ }
+ return changes;
+}
